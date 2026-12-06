@@ -174,23 +174,30 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(
             [(control.label, control.value) for control in app.selectbox],
             [('Eligibility month', '2026-09'),
-             ('Primary language', 'spanish'),
+             ('Primary language', {'id': 'spanish', 'label': 'Spanish'}),
              ('Selected county', 'Los Angeles')],
         )
-        snapshot = app.dataframe[0].value.set_index('Language')
+        self.assertEqual(len(app.dataframe[0].value), 58)
+        self.assertEqual(
+            [element.value for element in app.subheader],
+            ['Statewide coverage', 'Explore California', 'Los Angeles County',
+             'Compare all counties', 'Compare languages in Los Angeles County',
+             'All Medi-Cal eligibles in this county'],
+        )
+        snapshot = app.dataframe[1].value.set_index('Language')
         self.assertEqual(snapshot.loc['Mandarin', 'Eligible count'], '49,336')
         self.assertEqual(snapshot.loc['Spanish', 'Share of county eligibles'], '31.0%')
         self.assertIn('Share in reporting counties', [metric.label for metric in app.metric])
         self.assertEqual(len(app.get('download_button')), 1)
 
-        app.selectbox[1].set_value('mandarin').run()
+        app.selectbox[1].set_value({'id': 'mandarin', 'label': 'Mandarin'}).run()
         self.assertFalse(app.exception, [error.value for error in app.exception])
         self.assertEqual(app.multiselect[0].value, ['vietnamese'])
         app.multiselect[0].set_value(['spanish']).run()
         app.selectbox[0].set_value('2022-05')
         app.selectbox[2].set_value('Alpine').run()
         self.assertFalse(app.exception, [error.value for error in app.exception])
-        snapshot = app.dataframe[0].value.set_index('Language')
+        snapshot = app.dataframe[1].value.set_index('Language')
         self.assertEqual(snapshot.loc['Spanish', 'Eligible count'], '12')
         self.assertEqual(snapshot.loc['Spanish', 'Share of county eligibles'], 'Unavailable')
         self.assertEqual(snapshot.loc['Spanish', 'Availability'], 'County total is incomplete')

@@ -17,26 +17,24 @@ To test the deployed entrypoint locally:
 .venv/bin/streamlit run dashboard.py
 ```
 
-The Streamlit opening view compares Spanish, Mandarin, and Vietnamese in Los
-Angeles for the latest month. **Compare languages** shows the selected month's
-counts and county shares side by side, plus historical trends on one scale.
-Choose up to three additional languages and switch between counts and shares.
-Historical shares use each month's county total.
+The Streamlit opening view is still September 2026, Spanish, and Los Angeles.
+Use the original map, county details, sortable county table, and CSV download
+to explore one language across counties. Under the county table,
+**Compare languages in Los Angeles County** starts with Spanish, Mandarin, and
+Vietnamese. Choose up to three additional languages to compare within the
+selected county and month. Expand **Compare monthly trends** to compare
+counts or shares over time. Historical shares use each month's county total.
 
-**Explore counties** ranks counties and colors the map by the same selected
-measure. Use the county selector to change the outline and detail. The
-reporting-county share divides the sum of language counts by the sum of
-Medi-Cal totals for counties where both are usable. Its coverage is shown
-beside it, since the counties can differ by language. A complete statewide
-share is shown only when all 58 counties have usable values. **County
-demographics** covers the full county population and uses plain-language
-category labels.
+The **Statewide coverage** row shows a complete statewide share when the
+snapshot supports one. Otherwise, the reporting-county share divides combined
+language counts by combined Medi-Cal totals for the same reporting counties.
+Coverage can differ by language. For Spanish in September 2026, 56 of 58
+counties contribute to the 26.7% reporting-county share.
 
-To verify the faculty feedback, open September 2026 and compare Spanish,
-Mandarin, and Vietnamese in Los Angeles. In Explore counties, Spanish should
-show 56 of 58 counties contributing to the reporting-county share. Try
-May 2022, Alpine, and Spanish to confirm that 12 remains visible while the
-share is unavailable because the county total is incomplete.
+The original demographics section covers the full county population and now
+uses plain-language category labels. For a missing-data check, select May
+2022, Alpine, and Spanish. The count remains 12, and the share is unavailable
+because the county total is incomplete.
 
 ## Standalone local server
 
