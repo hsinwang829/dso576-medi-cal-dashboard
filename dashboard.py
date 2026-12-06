@@ -233,7 +233,7 @@ def _streamlit_language_comparison(st, dataset, month, county, primary_language,
     elif primary_language in previous:
         st.session_state.comparison_languages = [item for item in previous if item != primary_language]
     additional = st.multiselect(
-        'Compare with',
+        f'Compare {labels[primary_language]} with',
         comparison_options,
         format_func=labels.__getitem__,
         max_selections=3,
@@ -254,6 +254,7 @@ def _streamlit_language_comparison(st, dataset, month, county, primary_language,
         })
     st.dataframe(pd.DataFrame(snapshot), hide_index=True, width='stretch')
 
+    baseline_guidance = 'To change the baseline language, use **Primary language** at the top of the dashboard.'
     with st.expander('Compare monthly trends'):
         metric = st.radio('Trend measure', list(POPULATION_METRICS), horizontal=True)
         field, number_format = POPULATION_METRICS[metric]
@@ -268,6 +269,7 @@ def _streamlit_language_comparison(st, dataset, month, county, primary_language,
 
         if not any(row[field] is not None for row in trends):
             st.info('No published values for this measure. Try eligible count, another language, or another county.')
+            st.caption(baseline_guidance)
             return
         time_axis = {
             'field': 'month_of_eligibility', 'type': 'temporal',
@@ -298,7 +300,9 @@ def _streamlit_language_comparison(st, dataset, month, county, primary_language,
             ],
             'height': 270,
         }, width='stretch')
-        st.caption(f'The dashed line marks {_month_label(month)}. Gaps indicate unavailable values.')
+        st.caption(
+            f'The dashed line marks {_month_label(month)}. Gaps indicate unavailable values. {baseline_guidance}'
+        )
 
 
 def _month_label(month):
@@ -340,6 +344,12 @@ def streamlit_main():
         .block-container {max-width: 1400px; padding-top: 4rem;}
         [data-testid="stMetric"] {background: #f4f8f5; border: 1px solid #dce7df;
             border-radius: .5rem; padding: .8rem 1rem;}
+        .st-key-county_detail_metrics [data-testid="stColumn"] {
+            background: #f4f8f5; border-radius: .5rem;
+        }
+        .st-key-county_detail_metrics [data-testid="stMetric"] {
+            background: transparent; border: 0; padding: 0;
+        }
         [data-testid="stMetricLabel"] p,
         [data-testid="stMetricValue"] > div {white-space: normal; overflow-wrap: anywhere;}
         [data-testid="stMetricValue"] {font-size: clamp(1.05rem, 2.2vw, 2rem);}
@@ -484,10 +494,11 @@ def streamlit_main():
 
     with detail_column:
         st.subheader(f'{county} County')
-        detail_metrics = st.columns(3)
-        detail_metrics[0].metric(f'{language_label} count', _format_count(county_detail['selected_language_count']))
-        detail_metrics[1].metric('County total eligibles', _format_count(county_detail['county_total_eligibles']))
-        detail_metrics[2].metric('Language share', _format_percent(county_detail['language_share']))
+        with st.container(key='county_detail_metrics'):
+            language_card, total_card, share_card = st.columns(3, border=True)
+            language_card.metric(f'{language_label} count', _format_count(county_detail['selected_language_count']))
+            total_card.metric('County total eligibles', _format_count(county_detail['county_total_eligibles']))
+            share_card.metric('Language share', _format_percent(county_detail['language_share']))
         if county_detail['language_share'] is None:
             reason = SHARE_REASONS.get(county_detail['language_share_unavailable_reason'], 'Source value is unavailable')
             st.info(f'{reason}.')
@@ -515,12 +526,14 @@ def streamlit_main():
         'language_share': 'Language share',
         'language_share_unavailable_reason': 'Unavailable reason',
     })
+    table['Count rank'] = table['Count rank'].astype('Int64')
     table['Unavailable reason'] = table['Unavailable reason'].map(SHARE_REASONS)
     st.dataframe(
         table.style.format({'Language share': _format_percent}),
         width='stretch',
         hide_index=True,
         column_config={
+            'Count rank': st.column_config.NumberColumn(format='%d'),
             f'{language_label} count': st.column_config.NumberColumn(format='localized'),
             'County total': st.column_config.NumberColumn(format='localized'),
         },
