@@ -369,6 +369,7 @@ def streamlit_main():
             'Selected county',
             options=metadata['counties'],
             index=metadata['counties'].index(metadata['defaults']['county']),
+            key='selected_county',
         )
 
     comparison = dataset.comparison(month, language)
@@ -406,13 +407,27 @@ def streamlit_main():
     comparison_frame = pd.DataFrame(comparison['counties'])
     mapped_features = streamlit_map_features(geometry, comparison['counties'])
 
+    # Recreate the point selection after a county change so a previous map
+    # choice can be clicked again after selecting a different county elsewhere.
+    map_key = f'county_map_{county}'
+
+    def select_county_from_map():
+        selection = st.session_state[map_key]['selection'].get('county_pick', [])
+        if selection and selection[0]['county'] in metadata['counties']:
+            st.session_state.selected_county = selection[0]['county']
+
     map_column, detail_column = st.columns([1.15, 1])
     with map_column:
         st.subheader('Explore California')
-        st.caption(f'{month} · {language_label}. Use the county selector above to update the detail.')
+        st.caption(f'{month} · {language_label}. Click a county to see its details and trend.')
         map_spec = {
+            'description': 'California county map. Click a county or use the Selected county dropdown.',
             'data': {'values': mapped_features},
-            'mark': {'type': 'geoshape', 'stroke': '#ffffff', 'strokeWidth': 0.55, 'invalid': None},
+            'params': [{
+                'name': 'county_pick',
+                'select': {'type': 'point', 'fields': ['county'], 'toggle': False, 'clear': False},
+            }],
+            'mark': {'type': 'geoshape', 'invalid': None, 'cursor': 'pointer'},
             'projection': {'type': 'mercator'},
             'encoding': {
                 'color': {
@@ -423,6 +438,14 @@ def streamlit_main():
                     },
                     'value': '#ccd3db',
                 },
+                'stroke': {
+                    'condition': {'test': f'datum.county === {json.dumps(county)}', 'value': '#173a5a'},
+                    'value': '#ffffff',
+                },
+                'strokeWidth': {
+                    'condition': {'test': f'datum.county === {json.dumps(county)}', 'value': 2},
+                    'value': 0.55,
+                },
                 'tooltip': [
                     {'field': 'county', 'type': 'nominal', 'title': 'County'},
                     {'field': 'selected_language_count', 'type': 'quantitative', 'title': 'Language count', 'format': ','},
@@ -432,8 +455,11 @@ def streamlit_main():
             },
             'height': 520,
         }
-        st.vega_lite_chart(map_spec, width='stretch')
-        st.caption('Blue encodes published language counts. Counties with unavailable counts are gray.')
+        st.vega_lite_chart(
+            map_spec, width='stretch', key=map_key,
+            on_select=select_county_from_map, selection_mode='county_pick',
+        )
+        st.caption('Blue shows published counts, gray indicates unavailable counts, and the dark outline marks the selected county.')
 
     with detail_column:
         st.subheader(f'{county} County')

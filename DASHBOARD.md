@@ -19,7 +19,9 @@ To test the deployed entrypoint locally:
 
 The Streamlit opening view is still September 2026, Spanish, and Los Angeles.
 Use the original map, county details, sortable county table, and CSV download
-to explore one language across counties. Under the county table,
+to explore one language across counties. Click a county on the map or use the
+county dropdown to update its metrics and trend beside the map. The dark map
+outline marks the selected county. Under the county table,
 **Compare languages in Los Angeles County** starts with Spanish, Mandarin, and
 Vietnamese. Choose up to three additional languages to compare within the
 selected county and month. Expand **Compare monthly trends** to compare
