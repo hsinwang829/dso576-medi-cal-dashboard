@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from urllib.parse import urlencode
 
+import pandas as pd
+
 import dashboard
 import medi_cal_analysis as analysis
 from medi_cal_analysis.data import CALIFORNIA_COUNTIES
@@ -37,6 +39,17 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(view['overview']['language_count_available_counties'], 56)
         self.assertIsNone(view['overview']['selected_language_count'])
         self.assertIsNone(view['overview']['language_share'])
+        with analysis.DEFAULT_DATA_PATH.open(newline='') as source:
+            published = [
+                row for row in csv.DictReader(source)
+                if row['month_of_eligibility'] == '2026-09'
+                and row['language__spanish'] != ''
+                and row['county_total_is_complete'] == 'True'
+                and float(row['county_total_eligibles']) > 0
+            ]
+        expected = sum(float(row['language__spanish']) for row in published)
+        expected /= sum(float(row['county_total_eligibles']) for row in published)
+        self.assertAlmostEqual(view['overview']['matched_county_language_share'], expected, places=12)
         self.assertEqual([r['county'] for r in view['counties'][-2:]], ['Alpine','Mono'])
         self.assertTrue(all(r['rank'] is None for r in view['counties'][-2:]))
 
@@ -70,6 +83,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len(view['counties']),58)
         self.assertEqual(view['overview']['language_count_available_counties'],0)
         self.assertIsNone(view['overview']['observed_language_count'])
+        self.assertIsNone(view['overview']['matched_county_language_share'])
         self.assertTrue(all(row['selected_language_count'] is None and row['language_share'] is None and row['rank'] is None for row in view['counties']))
 
     def test_metadata_has_pinned_provenance_and_distinct_labels(self):
@@ -160,11 +174,35 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(
             [(control.label, control.value) for control in app.selectbox],
             [('Eligibility month', '2026-09'),
-             ('Primary language', {'id': 'spanish', 'label': 'Spanish'}),
+             ('Primary language', 'spanish'),
              ('Selected county', 'Los Angeles')],
         )
-        self.assertEqual(len(app.dataframe), 1)
+        snapshot = app.dataframe[0].value.set_index('Language')
+        self.assertEqual(snapshot.loc['Mandarin', 'Eligible count'], '49,336')
+        self.assertEqual(snapshot.loc['Spanish', 'Share of county eligibles'], '31.0%')
+        self.assertIn('Share in reporting counties', [metric.label for metric in app.metric])
         self.assertEqual(len(app.get('download_button')), 1)
+
+        app.selectbox[1].set_value('mandarin').run()
+        self.assertFalse(app.exception, [error.value for error in app.exception])
+        self.assertEqual(app.multiselect[0].value, ['vietnamese'])
+        app.multiselect[0].set_value(['spanish']).run()
+        app.selectbox[0].set_value('2022-05')
+        app.selectbox[2].set_value('Alpine').run()
+        self.assertFalse(app.exception, [error.value for error in app.exception])
+        snapshot = app.dataframe[0].value.set_index('Language')
+        self.assertEqual(snapshot.loc['Spanish', 'Eligible count'], '12')
+        self.assertEqual(snapshot.loc['Spanish', 'Share of county eligibles'], 'Unavailable')
+        self.assertEqual(snapshot.loc['Spanish', 'Availability'], 'County total is incomplete')
+
+    def test_language_trend_uses_each_months_total_and_preserves_gaps(self):
+        data = dashboard.load_dataset().data
+        trend = analysis.get_county_language_trend(data, 'Alpine', 'spanish').set_index('month_of_eligibility')
+        self.assertEqual(trend.loc['2022-05', 'selected_language_count'], 12)
+        self.assertTrue(pd.isna(trend.loc['2022-05', 'language_share']))
+        self.assertTrue(pd.isna(trend.loc['2026-09', 'selected_language_count']))
+        la = analysis.get_county_language_trend(data, 'Los Angeles', 'mandarin').set_index('month_of_eligibility')
+        self.assertAlmostEqual(la.loc['2026-09', 'language_share'], 49336 / 3639204)
 
     def test_streamlit_map_payload_uses_json_null_not_nan(self):
         comparison = dashboard.load_dataset().comparison('2026-09', 'mandarin')

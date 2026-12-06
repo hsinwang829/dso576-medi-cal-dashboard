@@ -120,6 +120,18 @@ def get_county_summary(data: pd.DataFrame, month: str, language: str, county: st
     return result.reset_index(drop=True)
 
 
+def get_county_language_trend(data: pd.DataFrame, county: str, language: str) -> pd.DataFrame:
+    """Return monthly language counts and shares using each month's county total."""
+    column = _language_column(data, language)
+    rows = data.loc[data["county"].eq(normalize_county(county))]
+    counts = rows[column]
+    return pd.DataFrame({
+        "month_of_eligibility": rows["month_of_eligibility"],
+        "selected_language_count": counts,
+        "language_share": _share(counts, rows["county_total_eligibles"], rows["county_total_is_complete"]),
+    }).sort_values("month_of_eligibility").reset_index(drop=True)
+
+
 def get_month_summary(data: pd.DataFrame, month: str, language: str) -> pd.DataFrame:
     """Return overview KPIs and explicit coverage, without summing missing as zero.
 
@@ -139,6 +151,8 @@ def get_month_summary(data: pd.DataFrame, month: str, language: str) -> pd.DataF
     share = pd.NA
     if language_complete and total_complete and county_total > 0:
         share = language_total / county_total
+    matched = metrics["language_share_is_available"]
+    matched_share = counts[matched].sum() / totals[matched].sum() if matched.any() else pd.NA
     return pd.DataFrame([{
         "month_of_eligibility": normalize_month(month),
         "language": _language_column(data, language).removeprefix("language__"),
@@ -153,6 +167,7 @@ def get_month_summary(data: pd.DataFrame, month: str, language: str) -> pd.DataF
         "county_total_eligibles": county_total,
         "county_total_is_complete": total_complete,
         "language_share": share,
+        "matched_county_language_share": matched_share,
     }])
 
 
