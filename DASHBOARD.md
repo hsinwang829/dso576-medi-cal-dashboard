@@ -32,6 +32,11 @@ snapshot supports one. Otherwise, the reporting-county share divides combined
 language counts by combined Medi-Cal totals for the same reporting counties.
 Coverage can differ by language. For Spanish in September 2026, 56 of 58
 counties contribute to the 26.7% reporting-county share.
+Open **Coverage details** in that section to see which counties were
+excluded and why. For September 2026 Spanish, Alpine and Mono are excluded
+because their language counts are unavailable. The
+[PORTS validation notes](docs/ports-verification.md) document the check and
+how to reproduce it.
 
 The original demographics section covers the full county population and now
 uses plain-language category labels. For a missing-data check, select May

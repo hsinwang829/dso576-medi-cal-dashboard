@@ -305,6 +305,26 @@ def _month_label(month):
     return pd.Timestamp(month).strftime('%B %Y')
 
 
+def _streamlit_coverage_exclusions(st, county_rows):
+    by_reason = {}
+    for row in sorted(county_rows, key=lambda row: row['county']):
+        if row['language_share'] is None:
+            reason = SHARE_REASONS[row['language_share_unavailable_reason']]
+            by_reason.setdefault(reason, []).append(row['county'])
+
+    excluded = sum(len(counties) for counties in by_reason.values())
+    if excluded == 0:
+        return
+    noun = 'county' if excluded == 1 else 'counties'
+    with st.expander(f'Coverage details · {excluded} {noun} excluded from the share'):
+        for reason, counties in sorted(by_reason.items()):
+            st.markdown(f'**{reason}** ({len(counties)})')
+            if len(counties) == len(county_rows):
+                st.write(f'All {len(counties)} counties.')
+            else:
+                st.write(', '.join(counties))
+
+
 def streamlit_main():
     """Render the dashboard inside Streamlit without starting a second server."""
     import streamlit as st
@@ -403,6 +423,7 @@ def streamlit_main():
         else:
             st.caption('No counties have both a published language count and a complete, positive total for this selection.')
     st.caption('The observed subtotal includes published county counts only.')
+    _streamlit_coverage_exclusions(st, comparison['counties'])
 
     comparison_frame = pd.DataFrame(comparison['counties'])
     mapped_features = streamlit_map_features(geometry, comparison['counties'])

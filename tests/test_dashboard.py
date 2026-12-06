@@ -189,6 +189,11 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(snapshot.loc['Spanish', 'Share of county eligibles'], '31.0%')
         self.assertIn('Share in reporting counties', [metric.label for metric in app.metric])
         self.assertEqual(len(app.get('download_button')), 1)
+        coverage = next(panel for panel in app.expander if panel.label.startswith('Coverage details'))
+        self.assertIn('2 counties excluded', coverage.label)
+        self.assertEqual([item.value for item in coverage.markdown], [
+            '**Language count is suppressed or absent** (2)', 'Alpine, Mono',
+        ])
 
         app.selectbox[1].set_value({'id': 'mandarin', 'label': 'Mandarin'}).run()
         self.assertFalse(app.exception, [error.value for error in app.exception])
@@ -201,6 +206,23 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(snapshot.loc['Spanish', 'Eligible count'], '12')
         self.assertEqual(snapshot.loc['Spanish', 'Share of county eligibles'], 'Unavailable')
         self.assertEqual(snapshot.loc['Spanish', 'Availability'], 'County total is incomplete')
+        app.selectbox[1].set_value({'id': 'spanish', 'label': 'Spanish'}).run()
+        coverage = next(panel for panel in app.expander if panel.label.startswith('Coverage details'))
+        self.assertIn('1 county excluded', coverage.label)
+        self.assertEqual([item.value for item in coverage.markdown], [
+            '**County total is incomplete** (1)', 'Alpine',
+        ])
+
+        app.selectbox[0].set_value('2026-09')
+        app.selectbox[1].set_value({'id': 'unknown', 'label': 'Unknown'}).run()
+        self.assertFalse(app.exception, [error.value for error in app.exception])
+        coverage = next(panel for panel in app.expander if panel.label.startswith('Coverage details'))
+        self.assertIn('58 counties excluded', coverage.label)
+        self.assertEqual([item.value for item in coverage.markdown], [
+            '**Language count is suppressed or absent** (58)', 'All 58 counties.',
+        ])
+        self.assertEqual(next(metric.value for metric in app.metric if metric.label == 'Share in reporting counties'),
+                         'Unavailable')
 
     def test_language_trend_uses_each_months_total_and_preserves_gaps(self):
         data = dashboard.load_dataset().data
